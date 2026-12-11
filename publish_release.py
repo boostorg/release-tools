@@ -904,6 +904,10 @@ if not options.dryrun:
 
     # create dir
     Path(source_file_list_dir).mkdir(mode=0o777, parents=True, exist_ok=True)
+    try:
+        os.chmod(source_file_list_dir, 0o777)
+    except PermissionError:
+        pass
 
     # if source_file_list existed previously, remove it
     if os.path.isfile(source_file_list):
