@@ -152,7 +152,7 @@ class utils:
         archive_name = os.path.basename(archive_path)
         extension = archive_name[archive_name.find(".") :]
 
-        if extension in (".tar.gz", ".tar.bz2"):
+        if extension in (".tar.gz", ".tar.bz2", ".tar.xz"):
             import tarfile
             import stat
 
