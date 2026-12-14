@@ -790,6 +790,12 @@ class script(script_common):
             os.chdir(self.releases_dir)
             os.environ["GZIP"] = "-9"
             os.environ["BZIP2"] = "-9"
+            # xz: -9 is the maximum preset. Cap the threads at 4 to match the
+            # CI runner size (CircleCI "large" = 4 vCPU). Note that xz -T0
+            # sizes itself from the *host* CPU/RAM, not the container's cgroup
+            # limits, so on a large host it can spawn far more threads than the
+            # container can afford and get OOM-killed.
+            os.environ["XZ_OPT"] = "-9 -T4"
             archive_files.append(
                 "%s%s.tar.gz" % (self.boost_release_name, self.archive_tag)
             )
@@ -815,6 +821,20 @@ class script(script_common):
                     "--exclude=ci_boost_release.py",
                     "-cf",
                     "%s%s.tar.bz2" % (self.boost_release_name, self.archive_tag),
+                    self.boost_release_name,
+                )
+            )
+            archive_files.append(
+                "%s%s.tar.xz" % (self.boost_release_name, self.archive_tag)
+            )
+            packages.append(
+                parallel_call(
+                    "tar",
+                    "--use-compress-program=xz",
+                    "--exclude=ci_boost_common.py",
+                    "--exclude=ci_boost_release.py",
+                    "-cf",
+                    "%s%s.tar.xz" % (self.boost_release_name, self.archive_tag),
                     self.boost_release_name,
                 )
             )
@@ -1175,6 +1195,8 @@ region = us-east-2
                 "%s%s.tar.gz.json" % (self.boost_release_name, self.archive_tag),
                 "%s%s.tar.bz2" % (self.boost_release_name, self.archive_tag),
                 "%s%s.tar.bz2.json" % (self.boost_release_name, self.archive_tag),
+                "%s%s.tar.xz" % (self.boost_release_name, self.archive_tag),
+                "%s%s.tar.xz.json" % (self.boost_release_name, self.archive_tag),
             )
         if self.eol == "CRLF":
             os.chdir(os.path.dirname(self.root_dir))
