@@ -6,9 +6,10 @@
 #
 # This scripts reads a file /tmp/boostarchivesinfo/filelist.txt
 #
-# Each line of filelist.txt should contain a path to an artifactory file in this format:
-# main/release/1.84.0/source/boost_1_84_0.tar.bz2
-# main/release/1.84.0/source/boost_1_84_0.tar.bz2.json
+# Each line of filelist.txt should contain a path to an s3 file in this format:
+# release/1.84.0/source/boost_1_84_0.tar.bz2
+# release/1.84.0/source/boost_1_84_0.tar.bz2.json
+# release/1.84.0/source/*
 #
 # install dotenv:
 # pip3 install python-dotenv
@@ -74,16 +75,33 @@ for source_file_list in source_file_lists:
             # Sanitize file. It exists, matches ordinary characters, doesn't contain two dots "..", doesn't start with absolute path "/"
             if (
                 file
-                and re.match("^[a-zA-Z0-9_/.-]+$", file)
+                and re.match("^[a-zA-Z0-9_/.*-]+$", file)
                 and not re.match(r"\.\.", file)
                 and not re.match("^/", file)
             ):
-    
+
                 archivePathLocal = re.sub("^main/", "", file)
-                archivePathRemote = "remote1:" + s3_archives_bucket + "/" + archivePathLocal
+                if "*" in archivePathLocal:
+                    archiveDir, pattern = os.path.split(archivePathLocal)
+                    if not archiveDir or not pattern or "*" in archiveDir:
+                        continue
+                    archivePathRemote = (
+                        "remote1:" + s3_archives_bucket + "/" + archiveDir
+                    )
+                    cmd = (
+                        "export AWS_PROFILE=%s;rclone -v --s3-no-check-bucket copy --checksum --include '/%s' %s %s"
+                        % ("production", pattern, archivePathRemote, archiveDir)
+                    )
+                else:
+                    archivePathRemote = (
+                        "remote1:" + s3_archives_bucket + "/" + archivePathLocal
+                    )
+                    cmd = (
+                        "export AWS_PROFILE=%s;rclone -v --s3-no-check-bucket copyto --checksum %s %s"
+                        % ("production", archivePathRemote, archivePathLocal)
+                    )
                 result = subprocess.run(
-                    "export AWS_PROFILE=%s;rclone -v --s3-no-check-bucket copyto --checksum %s %s"
-                    % ("production", archivePathRemote, archivePathLocal),
+                    cmd,
                     check=True,
                     shell=True,
                     text=True,
